@@ -19,3 +19,5 @@ jobs:
       - run: node --test tests/history.test.js
       - run: node --check docs/strategies.js
       - run: node --test tests/strategies.test.js
+      - run: node --check docs/risk.js
+      - run: node --test tests/risk.test.js
