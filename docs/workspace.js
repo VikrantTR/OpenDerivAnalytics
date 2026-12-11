@@ -12,7 +12,20 @@ function ledger(trades){
  }
  return {positions:[...positions.values()],realized};
 }
-if(typeof module!=='undefined')module.exports={ledger};
+function valuation(trades,marks,capital){
+ if(!Number.isFinite(capital)||capital<=0)throw Error('Positive starting capital required');
+ const l=ledger(trades);let unrealized=0;
+ for(const p of l.positions){if(!p.qty)continue;const m=marks[p.key];if(!Object.hasOwn(marks,p.key)||!Number.isFinite(m)||m<0)throw Error('Every open position needs a valid manual mark');unrealized+=(m-p.avg)*p.qty;}
+ return {realized:l.realized,unrealized,equity:capital+l.realized+unrealized};
+}
+function performance(points,capital){
+ if(!Number.isFinite(capital)||capital<=0||points.some(p=>!Number.isFinite(p.equity)))throw Error('Invalid equity series');
+ let peak=capital,drawdown=0,absoluteDrawdown=0;
+ for(const p of points){peak=Math.max(peak,p.equity);drawdown=Math.max(drawdown,(peak-p.equity)/peak);absoluteDrawdown=Math.max(absoluteDrawdown,peak-p.equity);}
+ const equity=points.length?points.at(-1).equity:capital;
+ return {equity,profit:equity-capital,returnPct:100*(equity/capital-1),drawdownPct:100*drawdown,absoluteDrawdown};
+}
+if(typeof module!=='undefined')module.exports={ledger,valuation,performance};
 if(typeof document==='undefined')return;
 const el=id=>document.getElementById(id),key='OpenDerivAnalytics.workspace.v1',empty=()=>({watch:[],saved:[],trades:[],marks:{}});let state=empty();
 try{const x=JSON.parse(localStorage.getItem(key));if(x&&Array.isArray(x.watch)&&Array.isArray(x.saved)&&Array.isArray(x.trades)&&x.marks&&typeof x.marks==='object'){ledger(x.trades);state=x;}}catch(e){el('wsStatus').textContent='Stored data could not be loaded.';}
@@ -31,5 +44,23 @@ function load(x){try{analyze(x.legs,x.lot,x.spot);el('multiRows').replaceChildre
 el('wsTradeAdd').onclick=()=>action(()=>{if(state.trades.length>=2000)throw Error('Ledger limit 2000 trades');const t={time:new Date().toISOString(),symbol:el('tradeSymbol').value.trim().toUpperCase(),kind:el('tradeKind').value,expiry:el('tradeExpiry').value,strike:el('tradeKind').value==='FUT'?0:getNum('tradeStrike'),lots:getNum('tradeLots'),size:getNum('tradeSize'),price:getNum('tradePrice')};const d=new Date(t.expiry+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==t.expiry)throw Error('Invalid expiry date');ledger([...state.trades,t]);state.trades.push(t);});
 el('wsUndo').onclick=()=>action(()=>{state.trades.pop();});
 el('wsDownload').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='open-deriv-workspace.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
-render();
+const perfKey='OpenDerivAnalytics.performance.v1';let perf={capital:null,points:[]};
+try{const p=JSON.parse(localStorage.getItem(perfKey));if(p&&Number.isFinite(p.capital)&&p.capital>0&&Array.isArray(p.points)&&p.points.every(x=>Number.isFinite(x.equity)&&Number.isFinite(Date.parse(x.time))&&Number.isFinite(x.realized)&&Number.isFinite(x.unrealized)))perf=p;}catch(e){}
+if(perf.capital!==null)el('perfCapital').value=perf.capital;
+function persistPerf(){try{localStorage.setItem(perfKey,JSON.stringify(perf));el('perfStatus').textContent='Snapshot history saved locally.';}catch(e){el('perfStatus').textContent='Storage unavailable; history is session-only.';}}
+function renderPerf(){
+ const c=perf.capital??Number(el('perfCapital').value);el('perfRows').replaceChildren();el('perfMetrics').replaceChildren();el('perfChart').replaceChildren();if(!(c>0&&Number.isFinite(c)))return;
+ const a=performance(perf.points,c);el('perfCapital').disabled=perf.points.length>0;
+ for(const [k,v] of Object.entries({'Latest recorded equity (₹)':a.equity,'Cumulative P/L (₹)':a.profit,'Return %':a.returnPct,'Maximum drawdown %':a.drawdownPct,'Maximum drawdown (₹)':a.absoluteDrawdown})){const d=document.createElement('div'),b=document.createElement('b');d.textContent=k;b.textContent=fmt(v);d.append(b);el('perfMetrics').append(d);}
+ perf.points.forEach(p=>tableRow(el('perfRows'),[p.time,fmt(p.realized),fmt(p.unrealized),fmt(p.equity)]));
+ if(!perf.points.length)return;
+ const vals=[c,...perf.points.map(p=>p.equity)],lo=Math.min(...vals),hi=Math.max(...vals),range=hi-lo||1;
+ const start=Date.parse(perf.points[0].time),end=Date.parse(perf.points.at(-1).time),X=t=>65+650*(end===start?0:(t-start)/(end-start)),Y=v=>205-175*(v-lo)/range;
+ const coords=perf.points.map(p=>X(Date.parse(p.time))+','+Y(p.equity)).join(' ');
+ el('perfChart').innerHTML='<line x1="65" x2="715" y1="'+Y(c)+'" y2="'+Y(c)+'" stroke="#94a3b8" stroke-dasharray="5 4"/><polyline points="'+coords+'" stroke="#60a5fa" fill="none" stroke-width="3"/>'+perf.points.map(p=>'<circle cx="'+X(Date.parse(p.time))+'" cy="'+Y(p.equity)+'" r="3" fill="#60a5fa"/>').join('')+'<text x="5" y="30" font-size="11">'+hi.toFixed(0)+'</text><text x="5" y="205" font-size="11">'+lo.toFixed(0)+'</text>';
+}
+el('perfCapture').onclick=()=>{try{if(perf.points.length>=2000)throw Error('Snapshot limit reached; export your history');const c=perf.capital??getNum('perfCapital');const v=valuation(state.trades,state.marks,c);perf.capital=c;perf.points.push({time:new Date().toISOString(),...v});persistPerf();renderPerf();}catch(e){el('perfStatus').textContent=e.message;}};
+el('perfReset').onclick=()=>{if(!confirm('Clear performance snapshots? Trades and watchlists are retained.'))return;perf={capital:null,points:[]};el('perfCapital').disabled=false;persistPerf();renderPerf();};
+el('perfExport').onclick=()=>{const csv='timestamp_utc,starting_capital,realized_pnl,unrealized_pnl,equity\\n'+perf.points.map(p=>[p.time,perf.capital,p.realized,p.unrealized,p.equity].join(',')).join('\\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=document.createElement('a');a.href=u;a.download='portfolio-performance.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+el('perfCapital').onchange=renderPerf;render();renderPerf();
 })();
