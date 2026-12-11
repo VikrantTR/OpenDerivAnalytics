@@ -6,13 +6,13 @@ Early-stage open-source educational futures and options analytics toolkit initia
 Python 3.9+; no dependencies. Run `python -m unittest discover -s tests -v` from the repository root. Open `docs/index.html` in a browser or enable GitHub Pages from `main` and `/docs`.
 
 ## Features
-- European Black–Scholes pricing with continuous dividend yield, Greeks, implied volatility (bounded numerical inversion), and CRR European binomial pricing in Python.
+- European Black–Scholes pricing with continuous dividend yield, Greeks, implied volatility (bounded numerical inversion), and CRR European binomial pricing in Python and the browser.
 - Futures fair value with continuous cost of carry; observed basis = futures minus spot.
 - Browser pricing dashboard, single-expiry option-chain open interest analytics (PCR and max pain), simple numeric CSV import/export.
 - Expiry payoff plots for long calls, puts, straddles and bull call spreads; session-only paper scenario journal and CSV export.
 
 ## Model assumptions
-Rates and volatility are decimals in Python, percentages in the browser. Time is in years (365-day basis). Greeks use theta per calendar day and vega/rho per percentage point. Prices and payoffs are per underlying unit; multiply by applicable contract size separately. No brokerage, taxes, slippage or margin model. Max pain assumes equal contract multipliers and reports the lowest minimizing strike in a tie. Synthetic demonstration data are not current quotes. No live exchange feed, order execution, historical time-series tracking or trading recommendations. The browser uses a numerical normal-CDF approximation; the Python library uses erf. Extreme inputs can cause numerical limitations.
+Rates and volatility are decimals in Python, percentages in the browser. Time is in years (365-day basis). Greeks use theta per calendar day and vega/rho per percentage point. Prices and payoffs are per underlying unit; multiply by applicable contract size separately. No brokerage, taxes, slippage or margin model. Max pain assumes equal contract multipliers and reports the lowest minimizing strike in a tie. Synthetic demonstration data are not current quotes. No live exchange feed, order execution, or trading recommendations. The browser uses a numerical normal-CDF approximation; the Python library uses erf. Extreme inputs can cause numerical limitations.
 
 ## Example
 ```python
@@ -22,3 +22,8 @@ print(greeks(100, 100, 1, .05, .2))
 ```
 
 See `data/demo_chain.csv` for import format and `CONTRIBUTING.md` for contribution guidelines. MIT licensed.
+
+## Historical market tracker
+Import daily numeric OHLCV CSV for one instrument using `date,open,high,low,close,volume` and ISO dates. The dashboard shows candlesticks, volume, a closing-price chart, period return, daily change, sample log-return volatility annualized using 252 sessions, and close-to-close maximum drawdown. Missing sessions are not filled; use consecutive trading sessions for annualized volatility. Two observations are insufficient for sample volatility. Synthetic demo data are labelled; user imports are not independently verified and remain in the browser. No live data redistribution.
+
+Run browser-independent historical analytics tests with `node --test tests/history.test.js` (Node 22 recommended).
