@@ -73,6 +73,7 @@ def payoff(spot,legs):
 def chain_metrics(rows):
     """Rows contain strike, call_oi, put_oi for one expiry and contract multiplier."""
     if not rows or any(not all(isfinite(r[k]) and r[k]>=0 for k in ('strike','call_oi','put_oi')) for r in rows): raise ValueError('Invalid chain')
+    if any(r['strike'] <= 0 for r in rows) or len({r['strike'] for r in rows}) != len(rows): raise ValueError('Positive unique strikes required')
     calls=sum(r['call_oi'] for r in rows); puts=sum(r['put_oi'] for r in rows)
     settlements=sorted({r['strike'] for r in rows})
     losses={s:sum(max(s-r['strike'],0)*r['call_oi']+max(r['strike']-s,0)*r['put_oi'] for r in rows) for s in settlements}
