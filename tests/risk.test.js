@@ -1,0 +1,10 @@
+const test=require('node:test'),assert=require('node:assert/strict');const {portfolio,tailRisk,historicalRisk,stress}=require('../docs/risk.js');
+const call={kind:'call',strike:100,qty:1};
+test('reference option value and delta',()=>{const a=portfolio([call],1,100,1,.05,.2);assert.ok(Math.abs(a.value-10.45058)<.0001);assert.ok(Math.abs(a.delta-.63683)<.0001);});
+test('lot scaling',()=>{const a=portfolio([call],1,100,1,.05,.2),b=portfolio([call],50,100,1,.05,.2);for(const k in a)assert.ok(Math.abs(b[k]-50*a[k])<1e-8);});
+test('offset positions cancel',()=>{const a=portfolio([call,{...call,qty:-1}],1,100,1,.05,.2);for(const v of Object.values(a))assert.equal(v,0);});
+test('expiry intrinsic',()=>assert.equal(portfolio([call],2,110,0,.05,.2).value,20));
+test('historical quantile and tail mean',()=>{const a=tailRisk([1,2,3,4,5,6,7,8,9,10],.8);assert.equal(a.var,8);assert.ok(Math.abs(a.es-9.5)<1e-10);});
+test('stress base is zero',()=>assert.equal(stress([call],1,100,1,.05,.2,0)[3][1],0));
+test('short historical sample rejected',()=>assert.throws(()=>historicalRisk([call],1,100,1,.05,.2,0,[.01],.95)));
+test('historical risk finite',()=>{const a=historicalRisk([call],1,100,1,.05,.2,0,Array.from({length:100},(_,i)=>(i-50)/1000),.95);assert.ok(a.es>=a.var);});
