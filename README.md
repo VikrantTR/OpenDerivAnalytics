@@ -41,3 +41,6 @@ Option-chain OI is displayed with grouped bars and relative intensity cells; col
 
 ## Portfolio performance history
 Record manual timestamped equity snapshots from the simulated execution ledger after entering marks for every open position. Equity is fixed starting capital plus cumulative realized and unrealized P/L. Starting capital is locked after the first snapshot until history is reset. The equity curve, cumulative P/L, simple return and peak-to-trough drawdown (including starting capital as the initial peak) use recorded snapshots only; intraperiod drawdowns may be missed. Up to 2,000 snapshots are stored separately in browser localStorage and can be exported as CSV. Resetting history does not reset trades. No live valuations, deposits, withdrawals, fees, margin or daily futures settlement. Prior snapshots are not recomputed when trades are edited. Export history before clearing browser data. Five additional regression tests are included in `tests/workspace.test.js`.
+
+## User guide and browser testing
+See [USER_GUIDE.md](USER_GUIDE.md) for usage, examples, limitations and local browser smoke-test instructions. GitHub Actions runs Chromium smoke checks and captures a dashboard screenshot as a workflow artifact when successful.
