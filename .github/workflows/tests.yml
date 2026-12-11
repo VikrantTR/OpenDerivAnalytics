@@ -21,3 +21,5 @@ jobs:
       - run: node --test tests/strategies.test.js
       - run: node --check docs/risk.js
       - run: node --test tests/risk.test.js
+      - run: node --check docs/workspace.js
+      - run: node --test tests/workspace.test.js
