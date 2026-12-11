@@ -12,3 +12,7 @@ class Tests(unittest.TestCase):
     def test_chain(self): self.assertEqual(chain_metrics([dict(strike=100,call_oi=10,put_oi=20)])['pcr'],2)
     def test_invalid(self):
         with self.assertRaises(ValueError): black_scholes(100,100,0,.05,.2)
+    def test_duplicate_strikes(self):
+        with self.assertRaises(ValueError): chain_metrics([dict(strike=100,call_oi=10,put_oi=20)]*2)
+    def test_zero_strike(self):
+        with self.assertRaises(ValueError): chain_metrics([dict(strike=0,call_oi=10,put_oi=20)])
